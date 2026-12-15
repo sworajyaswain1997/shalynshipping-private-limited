@@ -40,6 +40,8 @@ class FieldSpec:
 
 _DECIMAL_RE = re.compile(r"^\d+(\.\d+)?$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DATETIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$")
 _DATE_FMT = "%Y-%m-%d"
 _DATETIME_FMT = "%Y-%m-%d %H:%M"
 GSTIN_RE = re.compile(r"^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
@@ -86,12 +88,14 @@ def normalize(spec: FieldSpec, raw: Any) -> tuple[Any, str | None]:
                               "(no commas, spaces or units).")
         case Kind.DATE:
             try:
+                if not _DATE_RE.match(text):
+                    raise ValueError
                 datetime.strptime(text, _DATE_FMT)
             except ValueError:
                 return None, f"{spec.label} must be a valid date in the form YYYY-MM-DD."
         case Kind.DATETIME:
             try:
-                if len(text) not in (10, 16):
+                if not _DATETIME_RE.match(text):
                     raise ValueError
                 parse_when(text)
             except ValueError:

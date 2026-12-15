@@ -5,7 +5,7 @@ import pytest
 
 from shipdocs.db import Database
 from shipdocs.db.migrations import MIGRATIONS
-from shipdocs.domain.fields import VESSEL_FIELDS, imo_checksum_ok, normalize
+from shipdocs.domain.fields import VESSEL_FIELDS, VOYAGE_FIELDS, imo_checksum_ok, normalize
 from shipdocs.services.records import ConfirmationRequired, RecordError, ValidationFailed
 from shipdocs.timeutil import utc_now
 
@@ -34,6 +34,12 @@ def test_field_normalization_never_rewrites_values():
     assert "check-digit" in normalize(spec["imo_number"], "9999990")[1]
     assert "7 digits" in normalize(spec["imo_number"], "IMO 9999993")[1]
     assert normalize(spec["mmsi_number"], "99900001")[1]
+    eta = next(f for f in VOYAGE_FIELDS if f.name == "eta")
+    rot = next(f for f in VOYAGE_FIELDS if f.name == "rotation_date")
+    for bad in ("2026-1-2", "2026-01-2 06:00", "2026-01-02 6:00", "2026-02-30"):
+        assert normalize(eta, bad)[1], bad
+    assert normalize(rot, "2026-1-2")[1]
+    assert normalize(eta, "2026-01-02 06:00") == ("2026-01-02 06:00", None)
 
 
 def test_vessel_create_records_revision_and_audit(ctx):
