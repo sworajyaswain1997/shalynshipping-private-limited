@@ -99,6 +99,9 @@ class RecordDialog(QDialog):
                     w.addItem("Select…", None)
                 for oid, text in options:
                     w.addItem(text, oid)
+                if value is not None and w.findData(value) == -1:
+                    # never silently re-point an existing link to another record
+                    w.addItem(f"Record #{value} (currently linked)", value)
             idx = w.findData(value)
             w.setCurrentIndex(max(idx, 0))
             w.setEnabled(not read_only)

@@ -108,11 +108,16 @@ class VesselManagementPage(QWidget):
         self._fill_vessel_filter()
 
     def _voyage_refs(self, values: dict) -> dict:
+        def rows(service, current_id, usable):
+            found = [r for r in service.list(state="all", limit=100_000) if usable(r) or r["id"] == current_id]
+            if current_id is not None and all(r["id"] != current_id for r in found):
+                found.append(service.get(current_id))
+            return found
+
         vessels = [(r["id"], f"{r['name']} ({r['imo_number'] or 'no IMO'})")
-                   for r in self.ctx.vessels.list(state="all")
-                   if not r["is_archived"] or r["id"] == values.get("vessel_id")]
-        agencies = [(r["id"], r["name"]) for r in self.ctx.agencies.list(state="all")
-                    if r["is_active"] or r["id"] == values.get("agency_id")]
+                   for r in rows(self.ctx.vessels, values.get("vessel_id"), lambda r: not r["is_archived"])]
+        agencies = [(r["id"], r["name"])
+                    for r in rows(self.ctx.agencies, values.get("agency_id"), lambda r: r["is_active"])]
         return {"vessel_id": vessels, "agency_id": agencies}
 
     def _fill_vessel_filter(self) -> None:

@@ -103,3 +103,12 @@ def test_existing_invalid_imo_is_flagged_not_changed(window, ctx):
     check = page.vessels.table.item(0, headers.index("Data check")).text()
     assert "check digit fails" in check
     assert ctx.vessels.get(vid)["imo_number"] == "9999990"
+
+
+def test_edit_form_keeps_link_missing_from_options(qtbot, ctx):
+    from shipdocs.domain.fields import VOYAGE_FIELDS
+    dlg = RecordDialog("Edit voyage", VOYAGE_FIELDS, {"vessel_id": 42, "agency_id": 7, "status": "DRAFT"},
+                       ref_options={"vessel_id": [(1, "MV A")], "agency_id": [(2, "Agency B")]})
+    qtbot.addWidget(dlg)
+    values = dlg.values()
+    assert values["vessel_id"] == 42 and values["agency_id"] == 7
