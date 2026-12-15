@@ -54,9 +54,14 @@ class BackupService:
             raise BackupError(f"Backup failed integrity check ({result}); kept as {bad.name}")
         try:
             os.link(partial, target)  # unlike rename, never replaces an existing backup
+            partial.unlink()
         except FileExistsError:
             raise BackupError(f"Backup name {target.name} was taken concurrently; kept as {partial.name}")
-        partial.unlink()
+        except OSError:
+            # Volumes without hard links (exFAT, FAT32, some network shares): re-check, then rename.
+            if target.exists():
+                raise BackupError(f"Backup name {target.name} was taken concurrently; kept as {partial.name}")
+            partial.rename(target)
         info = BackupInfo(target, target.stat().st_size)
         log.info("Database backup created: %s", target)
         if record_audit:

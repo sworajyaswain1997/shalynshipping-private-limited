@@ -116,3 +116,16 @@ def test_publish_never_replaces_existing_backup(ctx, monkeypatch):
     with pytest.raises(backup_mod.BackupError):
         ctx.backups.create("manual", record_audit=False)
     assert [b.path.read_bytes() for b in ctx.backups.list_backups()] == [b"other instance"]
+
+
+def test_backup_on_volume_without_hard_links(ctx, monkeypatch):
+    import errno
+    import shipdocs.services.backup as backup_mod
+
+    def no_links(src, dst):
+        raise OSError(errno.ENOTSUP, "Operation not supported")
+
+    monkeypatch.setattr(backup_mod.os, "link", no_links)
+    info = ctx.backups.create("manual", record_audit=False)
+    assert ctx.backups.list_backups() == [info]
+    assert not list(ctx.paths.backups.glob("*.partial"))
