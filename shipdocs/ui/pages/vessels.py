@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSplitter, QTabWidget, QVBoxLayout, QWidget
 
@@ -17,6 +19,12 @@ def _vessel_check(row) -> str:
     if not imo_checksum_ok(row["imo_number"]):
         return "IMO check digit fails – correct before use"
     return "OK"
+
+
+def _distinct(options: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """Add the record number to labels that would otherwise look identical."""
+    counts = Counter(label for _, label in options)
+    return [(oid, f"{label} · record #{oid}" if counts[label] > 1 else label) for oid, label in options]
 
 
 class VesselManagementPage(QWidget):
@@ -116,9 +124,9 @@ class VesselManagementPage(QWidget):
 
         vessels = [(r["id"], f"{r['name']} ({r['imo_number'] or 'no IMO'})")
                    for r in rows(self.ctx.vessels, values.get("vessel_id"), lambda r: not r["is_archived"])]
-        agencies = [(r["id"], r["name"])
+        agencies = [(r["id"], r["name"] + (f" (GSTIN {r['gst_number']})" if r["gst_number"] else ""))
                     for r in rows(self.ctx.agencies, values.get("agency_id"), lambda r: r["is_active"])]
-        return {"vessel_id": vessels, "agency_id": agencies}
+        return {"vessel_id": _distinct(vessels), "agency_id": _distinct(agencies)}
 
     def _fill_vessel_filter(self) -> None:
         current = self.vessel_filter.currentData()

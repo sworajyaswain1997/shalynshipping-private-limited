@@ -112,3 +112,15 @@ def test_edit_form_keeps_link_missing_from_options(qtbot, ctx):
     qtbot.addWidget(dlg)
     values = dlg.values()
     assert values["vessel_id"] == 42 and values["agency_id"] == 7
+
+
+def test_duplicate_named_options_are_distinguishable(window, ctx):
+    a = ctx.agencies.create({"name": "Same Agency"})
+    b = ctx.agencies.create({"name": "Same Agency"}, accept_warnings=True)
+    v1 = ctx.vessels.create({"name": "MV TWIN"}, accept_warnings=True)
+    v2 = ctx.vessels.create({"name": "MV TWIN"}, accept_warnings=True)
+    refs = window.pages["Vessel Management"]._voyage_refs({})
+    labels = dict(refs["agency_id"])
+    assert labels[a] != labels[b] and f"#{b}" in labels[b]
+    vlabels = dict(refs["vessel_id"])
+    assert vlabels[v1] != vlabels[v2]
