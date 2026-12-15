@@ -164,6 +164,7 @@ class RecordService:
             if expected_revision is not None and self._max_revision(conn, record_id) != expected_revision:
                 raise RecordError(f"This {self.entity} was changed elsewhere after you opened it. Nothing was "
                                   "saved. Close the form and open the record again to see the latest values.")
+            self._ensure_baseline(conn, record_id)
             try:
                 conn.execute(f"UPDATE {self.table} SET {sets}, updated_at = :updated_at WHERE id = :id", params)
             except sqlite3.IntegrityError as exc:
@@ -181,6 +182,7 @@ class RecordService:
             return
         self._before_set_active(row, active)
         with self.db.transaction() as conn:
+            self._ensure_baseline(conn, record_id)
             conn.execute(f"UPDATE {self.table} SET {self._active_assignment(active)}, updated_at = ? WHERE id = ?",
                          (utc_now(), record_id))
             self._write_revision(conn, record_id)
@@ -211,9 +213,20 @@ class RecordService:
         return conn.execute("SELECT COALESCE(MAX(revision), 0) FROM record_revisions WHERE entity_type = ? AND"
                             " entity_id = ?", (self.entity, record_id)).fetchone()[0]
 
-    def _write_revision(self, conn: sqlite3.Connection, record_id: int) -> None:
-        row = conn.execute(f"SELECT * FROM {self.table} WHERE id = ?", (record_id,)).fetchone()
-        snapshot = json.dumps(dict(row), ensure_ascii=False, sort_keys=True)
+    def _ensure_baseline(self, conn: sqlite3.Connection, record_id: int) -> None:
+        """Records created before history tracking (e.g. by an older version) get a snapshot of their
+        current values before the first change, so History can show the original values."""
+        if self._max_revision(conn, record_id) == 0:
+            self._write_revision(conn, record_id, baseline=True)
+
+    def _snapshot(self, conn: sqlite3.Connection, record_id: int, baseline: bool) -> str:
+        data = dict(conn.execute(f"SELECT * FROM {self.table} WHERE id = ?", (record_id,)).fetchone())
+        if baseline:
+            data["_baseline"] = True
+        return json.dumps(data, ensure_ascii=False, sort_keys=True)
+
+    def _write_revision(self, conn: sqlite3.Connection, record_id: int, baseline: bool = False) -> None:
+        snapshot = self._snapshot(conn, record_id, baseline)
         nxt = conn.execute(
             "SELECT COALESCE(MAX(revision), 0) + 1 FROM record_revisions WHERE entity_type = ? AND entity_id = ?",
             (self.entity, record_id)).fetchone()[0]
@@ -233,10 +246,10 @@ class RecordService:
         for r in self._revision_rows(record_id):
             snap = json.loads(r["snapshot_json"])
             if prev is None:
-                changes = {"(created)": {"old": None, "new": None}}
+                changes = {"(baseline)" if snap.get("_baseline") else "(created)": {"old": None, "new": None}}
             else:
                 changes = {labels.get(k, k): {"old": prev.get(k), "new": v} for k, v in snap.items()
-                           if k != "updated_at" and prev.get(k) != v}
+                           if k != "updated_at" and not k.startswith("_") and prev.get(k) != v}
             out.append({"revision": r["revision"], "changed_by": r["changed_by"],
                         "changed_at": r["changed_at"], "changes": changes, "snapshot": snap})
             prev = snap
@@ -276,14 +289,12 @@ class VesselService(RecordService):
         if not clean["imo_number"]:
             warnings.append("No IMO number entered. Documents requiring the IMO number cannot be generated.")
 
-    def _write_revision(self, conn, record_id):
-        row = conn.execute("SELECT * FROM vessels WHERE id = ?", (record_id,)).fetchone()
+    def _write_revision(self, conn, record_id, baseline=False):
         nxt = conn.execute("SELECT COALESCE(MAX(revision), 0) + 1 FROM vessel_revisions WHERE vessel_id = ?",
                            (record_id,)).fetchone()[0]
         conn.execute("INSERT INTO vessel_revisions (vessel_id, revision, snapshot_json, changed_by, changed_at)"
                      " VALUES (?, ?, ?, ?, ?)",
-                     (record_id, nxt, json.dumps(dict(row), ensure_ascii=False, sort_keys=True),
-                      self.audit.actor, utc_now()))
+                     (record_id, nxt, self._snapshot(conn, record_id, baseline), self.audit.actor, utc_now()))
 
     def _max_revision(self, conn, record_id):
         return conn.execute("SELECT COALESCE(MAX(revision), 0) FROM vessel_revisions WHERE vessel_id = ?",

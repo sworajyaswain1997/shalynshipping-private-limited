@@ -170,6 +170,9 @@ class HistoryDialog(QDialog):
             for fld, ch in h["changes"].items():
                 if fld == "(created)":
                     rows.append([h["revision"], h["changed_at"], h["changed_by"], "Record created", "", ""])
+                elif fld == "(baseline)":
+                    rows.append([h["revision"], h["changed_at"], h["changed_by"],
+                                 "Values before the first tracked change", "", ""])
                 else:
                     rows.append([h["revision"], h["changed_at"], h["changed_by"], fld, ch["old"], ch["new"]])
         self.table = make_table(["Revision", "When (UTC)", "By", "Field", "Old value", "New value"])

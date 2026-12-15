@@ -247,3 +247,19 @@ def test_stale_form_cannot_overwrite_newer_save(ctx):
     ctx.voyages.update(vo, {"next_port": "A"}, expected_revision=rev)
     with pytest.raises(RecordError, match="changed elsewhere"):
         ctx.voyages.update(vo, {"next_port": "B"}, expected_revision=rev)
+
+
+def test_first_edit_of_untracked_record_keeps_original_values(ctx):
+    from tests.conftest import insert_vessel
+    vid = insert_vessel(ctx.db, imo_number="9999993", grt="1000.00")
+    ctx.vessels.update(vid, {"grt": "1000.50"})
+    hist = ctx.vessels.history(vid)
+    assert list(hist[0]["changes"]) == ["(baseline)"] and hist[0]["snapshot"]["grt"] == "1000.00"
+    assert hist[1]["changes"] == {"GRT": {"old": "1000.00", "new": "1000.50"}}
+    now = "2026-01-01T00:00:00Z"
+    with ctx.db.transaction() as conn:
+        aid = conn.execute("INSERT INTO agencies (name, created_at, updated_at) VALUES ('Old', ?, ?)",
+                           (now, now)).lastrowid
+    ctx.agencies.set_active(aid, False)
+    hist = ctx.agencies.history(aid)
+    assert list(hist[0]["changes"]) == ["(baseline)"] and hist[1]["changes"]["is_active"] == {"old": 1, "new": 0}
