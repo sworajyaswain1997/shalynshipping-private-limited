@@ -124,3 +124,20 @@ def test_duplicate_named_options_are_distinguishable(window, ctx):
     assert labels[a] != labels[b] and f"#{b}" in labels[b]
     vlabels = dict(refs["vessel_id"])
     assert vlabels[v1] != vlabels[v2]
+
+
+def test_closed_dialogs_are_released(window, ctx, monkeypatch, qtbot):
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from shipdocs.ui.records import HistoryDialog
+    vid = ctx.vessels.create({"name": "MV TEST OCEAN", "imo_number": "9999993"})
+    page = window.pages["Vessel Management"]
+    page.refresh()
+    page.vessels.select_id(vid)
+    monkeypatch.setattr(RecordDialog, "exec", lambda self: 0)
+    monkeypatch.setattr(HistoryDialog, "exec", lambda self: 0)
+    for _ in range(3):
+        page.vessels.view()
+        page.vessels.edit()
+        page.vessels.history()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert page.vessels.findChildren(RecordDialog) == [] and page.vessels.findChildren(HistoryDialog) == []

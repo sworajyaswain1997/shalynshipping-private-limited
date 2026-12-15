@@ -338,6 +338,7 @@ class EntityPanel(QWidget):
         if dlg.exec():
             self.reload()
             self.select_id(dlg.result_value)
+        dlg.deleteLater()
         return dlg
 
     def edit(self) -> None:
@@ -352,6 +353,7 @@ class EntityPanel(QWidget):
                                                                      expected_revision=revision))
         if dlg.exec():
             self.reload()
+        dlg.deleteLater()
 
     def view(self) -> None:
         rid = self.selected_id()
@@ -359,7 +361,9 @@ class EntityPanel(QWidget):
             return
         row = self.service.get(rid)
         values = {k: row[k] for k in self.service.field_names}
-        self._dialog(f"{self.cfg.noun.capitalize()}: {self.cfg.describe(row)}", values, read_only=True).exec()
+        dlg = self._dialog(f"{self.cfg.noun.capitalize()}: {self.cfg.describe(row)}", values, read_only=True)
+        dlg.exec()
+        dlg.deleteLater()
 
     def _set_active(self, active: bool) -> None:
         rid = self.selected_id()
@@ -389,4 +393,6 @@ class EntityPanel(QWidget):
         if rid is None:
             return
         row = self.service.get(rid)
-        HistoryDialog(f"History: {self.cfg.describe(row)}", self.service.history(rid), self).exec()
+        dlg = HistoryDialog(f"History: {self.cfg.describe(row)}", self.service.history(rid), self)
+        dlg.exec()
+        dlg.deleteLater()
