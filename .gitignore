@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+build/
+dist/
+*.spec.bak
+.DS_Store
+# Local runtime data (never commit real vessel data)
+/data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

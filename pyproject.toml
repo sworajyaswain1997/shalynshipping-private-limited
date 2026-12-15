@@ -1,0 +1,13 @@
+[project]
+name = "shipdocs"
+version = "0.1.0"
+description = "Offline-first ship documentation automation system (internal)"
+requires-python = ">=3.14"
+
+[project.scripts]
+shipdocs = "shipdocs.app:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"
+addopts = "-ra"
