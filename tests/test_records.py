@@ -228,7 +228,7 @@ def test_upgrade_from_milestone_1_preserves_records(paths):
                      " VALUES ('Old Agency', 'Line 1', ?, ?)", (now, now))
     db.close()
     db = Database(paths.database)
-    assert db.migrate() == [2]
+    assert db.migrate() == [m.version for m in MIGRATIONS[1:]]
     assert tuple(db.query_one("SELECT name, imo_number, grt FROM vessels")) == ("MV OLD", "9999993", "1234.50")
     assert tuple(db.query_one("SELECT name, address, gst_number FROM agencies")) == ("Old Agency", "Line 1", None)
     db.close()

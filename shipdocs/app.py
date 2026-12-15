@@ -16,6 +16,7 @@ from shipdocs.services.dashboard import DashboardService
 from shipdocs.services.records import (
     AgencyService, CargoService, ContactService, VesselService, VoyageService,
 )
+from shipdocs.services.templates import MappingService, TemplateService
 from shipdocs.services.settings import SettingsService
 
 log = logging.getLogger(__name__)
@@ -34,6 +35,8 @@ class AppContext:
     cargo: CargoService
     agencies: AgencyService
     contacts: ContactService
+    templates: TemplateService
+    mappings: MappingService
     startup_warnings: list[str] = field(default_factory=list)
 
     def close(self) -> None:
@@ -62,10 +65,12 @@ def build_context(paths: AppPaths | None = None, actor: str | None = None) -> Ap
                          details={"applied_versions": applied})
 
     settings = SettingsService(db, paths, audit)
+    templates = TemplateService(db, audit, paths.template_store)
     ctx = AppContext(paths, db, audit, settings, backups, DashboardService(db),
                      vessels=VesselService(db, audit), voyages=VoyageService(db, audit),
                      cargo=CargoService(db, audit), agencies=AgencyService(db, audit),
-                     contacts=ContactService(db, audit))
+                     contacts=ContactService(db, audit), templates=templates,
+                     mappings=MappingService(db, audit, templates))
 
     integrity = db.integrity_check()
     if integrity != "ok":
