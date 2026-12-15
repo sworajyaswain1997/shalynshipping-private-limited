@@ -110,6 +110,9 @@ class SettingsPage(QWidget):
         self.retention.setValue(s.get("backup_retention_count"))
         self.auto_backup.setChecked(s.get("auto_backup_on_startup"))
         self.operator.setText(s.get("operator_display_name"))
+        self._refresh_backup_status()
+
+    def _refresh_backup_status(self) -> None:
         latest = self.ctx.backups.latest()
         self.backup_status.setText(f"Latest backup: {latest.path.name}" if latest else "No backups yet.")
 
@@ -136,7 +139,7 @@ class SettingsPage(QWidget):
     def backup_now(self) -> None:
         info = self.ctx.backups.create("manual")
         self.ctx.backups.prune(self.ctx.settings.get("backup_retention_count"))
-        self.load()
+        self._refresh_backup_status()
         QMessageBox.information(self, "Backup", f"Backup created and verified:\n{info.path}")
 
     def _browse_output(self) -> None:
