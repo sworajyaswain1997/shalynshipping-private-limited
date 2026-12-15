@@ -37,16 +37,23 @@ class BackupService:
         reason = re.sub(r"[^a-z0-9-]+", "-", reason.lower()).strip("-") or "manual"
         self.backup_dir.mkdir(parents=True, exist_ok=True)
         target = self._unique_path(f"shipdocs_{utc_compact()}_{reason}")
-        dst = sqlite3.connect(target)
+        # Write under a name list_backups() ignores; only a verified copy gets a backup name.
+        partial = target.with_name(target.name + ".partial")
         try:
-            self.db.conn.backup(dst)
-            result = dst.execute("PRAGMA integrity_check").fetchone()[0]
-        finally:
-            dst.close()
+            dst = sqlite3.connect(partial)
+            try:
+                self.db.conn.backup(dst)
+                result = dst.execute("PRAGMA integrity_check").fetchone()[0]
+            finally:
+                dst.close()
+        except BaseException:
+            partial.unlink(missing_ok=True)
+            raise
         if result != "ok":
-            bad = target.with_suffix(".sqlite3.corrupt")
-            target.rename(bad)
+            bad = target.with_name(target.name + ".corrupt")
+            partial.rename(bad)
             raise BackupError(f"Backup failed integrity check ({result}); kept as {bad.name}")
+        partial.rename(target)
         info = BackupInfo(target, target.stat().st_size)
         log.info("Database backup created: %s", target)
         if record_audit:

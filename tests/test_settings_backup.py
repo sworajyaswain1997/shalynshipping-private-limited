@@ -74,3 +74,18 @@ def test_startup_backup_on_reopen(paths):
     assert len(second.backups.list_backups()) == 1
     assert second.startup_warnings == []
     second.close()
+
+
+def test_failed_backup_leaves_no_backup_file(ctx, monkeypatch):
+    class FailingConn:
+        def backup(self, dst):
+            dst.execute("CREATE TABLE partial (x)")
+            raise sqlite3.OperationalError("database or disk is full")
+
+    real = ctx.backups.db.conn
+    monkeypatch.setattr(ctx.backups.db, "conn", FailingConn())
+    with pytest.raises(sqlite3.OperationalError):
+        ctx.backups.create("disk-full", record_audit=False)
+    monkeypatch.setattr(ctx.backups.db, "conn", real)
+    assert ctx.backups.list_backups() == []
+    assert list(ctx.paths.backups.iterdir()) == []
