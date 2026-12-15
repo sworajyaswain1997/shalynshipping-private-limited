@@ -63,3 +63,26 @@ def test_settings_page_save(qtbot, ctx, monkeypatch):
     assert not page.save()
     page.backup_now()
     assert ctx.backups.latest() is not None
+
+
+def test_backup_now_keeps_unsaved_edits(qtbot, ctx, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    w = MainWindow(ctx)
+    qtbot.addWidget(w)
+    page = w.pages["Settings"]
+    page.retention.setValue(9)
+    page.backup_now()
+    assert page.retention.value() == 9
+    assert ctx.settings.get("backup_retention_count") == 30
+
+
+def test_sidebar_keyboard_navigation(qtbot, ctx):
+    from PySide6.QtCore import Qt
+    w = MainWindow(ctx)
+    qtbot.addWidget(w)
+    w.show()
+    assert w.nav.focusPolicy() != Qt.FocusPolicy.NoFocus
+    w.nav.setFocus()
+    qtbot.keyClick(w.nav, Qt.Key.Key_End)
+    assert w.stack.currentWidget() is w.pages["Settings"]

@@ -82,7 +82,6 @@ class MainWindow(QMainWindow):
         sl.addWidget(subtitle)
         self.nav = QListWidget()
         self.nav.setObjectName("NavList")
-        self.nav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         sl.addWidget(self.nav, 1)
         footer = QLabel(f"v{__version__} · Offline · {ctx.audit.actor}")
