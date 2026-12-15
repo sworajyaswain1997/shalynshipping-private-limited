@@ -13,38 +13,33 @@ from shipdocs.app import AppContext
 from shipdocs.ui.pages.dashboard import DashboardPage
 from shipdocs.ui.pages.placeholder import PlaceholderPage
 from shipdocs.ui.pages.settings import SettingsPage
+from shipdocs.ui.pages.vessels import VesselManagementPage
 
 PLANNED: dict[str, tuple[int, list[str]]] = {
-    "Vessel Management": (2, [
-        "Vessel profiles (identification and particulars) with validation of IMO/MMSI check digits",
-        "Voyage (port call) records separated from permanent vessel data",
-        "Cargo, personnel and agency details",
-        "Full revision history of every vessel profile",
-    ]),
     "Document Templates": (3, [
         "Import DOC, DOCX, XLS, XLSX and PDF templates into a protected store (originals never modified)",
-        "Categories, enable/disable, versioning and preview",
-        "Per-template field mappings with required, protected and expected-occurrence rules",
-        "Detection of unsupported document structures",
+        "Categories, enable/disable, archive, versioning and preview",
+        "Document analysis: paragraphs, tables, headers, footers and candidate fields",
+        "Per-template field mappings that must be reviewed and approved before production use",
     ]),
     "Document Generation": (4, [
-        "Select vessel, voyage and templates; validate inputs; confirm before generating",
-        "Deterministic, mapping-driven replacement in DOCX/XLSX (incl. split runs, tables, headers, footers)",
-        "Legacy DOC/XLS handled on LibreOffice-converted working copies",
+        "Select vessel, voyage, cargo, agency and templates; validate; confirm before generating",
+        "Mapping-driven replacement in DOCX/XLSX (incl. split runs, tables, headers, footers)",
+        "Legacy DOC/XLS on LibreOffice working copies; PDF classification (Milestone 5)",
         "Output to Generated/<Vessel>/<Rotation>/ without ever overwriting earlier output",
     ]),
-    "Verification Centre": (5, [
+    "Verification Centre": (6, [
         "Independent verification of vessel, voyage and cargo values",
         "Detection of leftover old values and missing mapped fields",
-        "Structure and formatting comparison against the source template",
-        "GREEN / YELLOW / RED status; incomplete verification is never GREEN",
+        "Structure, formatting and rendered comparison against the source template",
+        "GREEN / YELLOW / RED / GREY status; incomplete verification is never GREEN",
     ]),
-    "Processing History": (6, [
-        "History of generation runs with frozen input data",
+    "Processing History": (7, [
+        "History of generation batches with frozen input data",
         "Review screen: original vs generated, differences, errors and warnings",
-        "Approve / reject / return for correction with approval history",
+        "Approve / reject / request correction with approval history",
     ]),
-    "Audit Logs": (6, [
+    "Audit Logs": (7, [
         "Searchable, filterable view of the append-only, hash-chained audit log",
         "Export of audit records",
     ]),
@@ -100,18 +95,25 @@ class MainWindow(QMainWindow):
                 page = DashboardPage(ctx)
             elif name == "Settings":
                 page = SettingsPage(ctx)
+            elif name == "Vessel Management":
+                page = VesselManagementPage(ctx)
             else:
                 milestone, planned = PLANNED[name]
                 page = PlaceholderPage(name, milestone, planned)
             self.pages[name] = page
             self.stack.addWidget(page)
-            label = name if name in ("Dashboard", "Settings") else f"{name}   ·  M{PLANNED[name][0]}"
+            label = f"{name}   ·  M{PLANNED[name][0]}" if name in PLANNED else name
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, name)
             self.nav.addItem(item)
 
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.nav.setCurrentRow(0)
+        self.pages["Dashboard"].vessel_activated.connect(self.open_vessel)
+
+    def open_vessel(self, vessel_id: int) -> None:
+        self.navigate("Vessel Management")
+        self.pages["Vessel Management"].show_vessel(vessel_id)
 
     def navigate(self, name: str) -> None:
         self.nav.setCurrentRow(NAV_ORDER.index(name))

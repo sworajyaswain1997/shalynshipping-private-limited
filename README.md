@@ -4,14 +4,16 @@ Internal, offline-first macOS desktop application for Shalyn Shipping that prepa
 ~60 official vessel, port and customs documents required for each vessel arrival.
 Accuracy, traceability and human approval take priority over speed.
 
-**Status: Milestone 1 of 7** (project structure, configuration, database, dashboard).
+**Status: Milestone 2 of 8.** Working: dashboard, settings and Vessel Management (vessels,
+voyages, cargo, agencies, contacts, with history). Templates, generation, verification,
+processing history and the audit log viewer are not yet operational.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, milestone plan and
 Python 3.14 compatibility notes.
 
 ## Requirements
 
 - macOS Tahoe (Intel x86_64 supported), Python **3.14** (standard build — not the free-threaded `3.14t`)
-- LibreOffice (optional until Milestone 4; needed for legacy DOC/XLS) — install into `/Applications`
+- LibreOffice (optional until Milestone 5; needed for legacy DOC/XLS) — install into `/Applications`
 
 ## Setup
 

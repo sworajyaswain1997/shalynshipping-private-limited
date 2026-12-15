@@ -42,7 +42,7 @@ shipdocs/
 tests/                pytest + pytest-qt, dummy data only
 ```
 
-## Data model (SQLite, migration 0001)
+## Data model (SQLite, migrations 0001–0002)
 
 | Table | Purpose |
 |---|---|
@@ -50,7 +50,8 @@ tests/                pytest + pytest-qt, dummy data only
 | `vessel_revisions` | Append-only JSON snapshot after each vessel change (profile history) |
 | `voyages` | Per-port-call data: rotation, ports, ETA/ETB/ETD, master, crew, agency |
 | `cargo` | Cargo lines per voyage |
-| `agencies` | Agency details and licence |
+| `agencies` / `agency_contacts` | Agency profiles (addresses, GSTIN, CIN, licence, port registration) and contact persons |
+| `record_revisions` | Append-only snapshots after each voyage, cargo, agency or contact change |
 | `templates` / `template_versions` | Template records; immutable checksummed file versions |
 | `template_mappings` | Explicit per-version field mappings, protected regions, approval of mappings |
 | `generation_runs` | One bulk run per voyage, with frozen input snapshot and output folder |
@@ -73,12 +74,31 @@ a migration was edited or the database is newer than the application.
 | # | Scope | Status |
 |---|---|---|
 | 1 | Structure, configuration, SQLite, dashboard | **Done** |
-| 2 | Vessel / voyage / cargo / agency management, configurable fields | Planned |
-| 3 | Word inspection, template import & versioning, field mapping UI | Planned |
-| 4 | DOCX/XLSX generation, legacy DOC/XLS via LibreOffice, PDF classification | Planned |
-| 5 | Verification engine, formatting comparison, reports | Planned |
-| 6 | Approval workflow, audit log viewer, backup/restore UI | Planned |
-| 7 | Full test suite incl. 60-document bulk test, PyInstaller `.app` | Planned |
+| 2 | Vessel / voyage / cargo / agency / contact management with history | **Done** |
+| 3 | Template import, versioning, categories, analysis, field mapping with approval | Planned |
+| 4 | DOCX/XLSX generation engine and Generation Centre | Planned |
+| 5 | Legacy DOC/XLS via LibreOffice working copies, PDF classification | Planned |
+| 6 | Verification engine (GREEN/YELLOW/RED/GREY), review/approval, release folder | Planned |
+| 7 | Processing history, audit log viewer, full backup/restore, users/roles, settings | Planned |
+| 8 | PyInstaller `.app`, icon, metadata, 60-document bulk test | Planned |
+
+## Record management (migration 0002)
+
+- `shipdocs/domain/fields.py` declares every vessel/voyage/cargo/agency/contact field once
+  (label, kind, required, group). Forms, validation and history labels are generated from it.
+- Validation never rewrites a value: text is trimmed, numbers must be plain decimals and are
+  stored exactly as typed, dates are `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, empty means NULL.
+- IMO numbers must pass the official check digit; duplicates are refused. Duplicate names, call
+  signs or MMSIs, a missing IMO/rotation number, an invalid GSTIN/CIN format or an ETA/ETB/ETD out of
+  order are **warnings** that need explicit confirmation; accepted warnings are written to the audit log.
+- Every write (`RecordService.create/update/set_active`) changes the row, appends a full snapshot to
+  `vessel_revisions` / `record_revisions` (append-only) and an audit entry in one transaction.
+- Nothing is deleted. Vessels and agencies are archived; voyages are closed (COMPLETED) and reopened;
+  cargo lines and contacts are removed/restored. Archived vessels and closed voyages (and their
+  cargo) cannot be edited until restored/reopened. Cargo quantities require an explicit unit and
+  are never converted.
+- Records created before migration 0002 are kept unchanged. Existing vessels whose IMO fails the
+  check digit are flagged in the vessel list and must be corrected before they can be edited.
 
 ## Python 3.14 / platform compatibility
 

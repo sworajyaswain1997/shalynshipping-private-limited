@@ -23,7 +23,7 @@ def test_main_window_navigation(qtbot, ctx):
         w.navigate(name)
         assert w.stack.currentWidget() is w.pages[name]
     unfinished = [n for n, p in w.pages.items() if isinstance(p, PlaceholderPage)]
-    assert set(unfinished) == set(NAV_ORDER) - {"Dashboard", "Settings"}
+    assert set(unfinished) == set(NAV_ORDER) - {"Dashboard", "Settings", "Vessel Management"}
 
 
 def test_dashboard_reflects_data(qtbot, ctx):

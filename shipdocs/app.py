@@ -13,6 +13,9 @@ from shipdocs.db import Database
 from shipdocs.services.audit import AuditAction, AuditLogger
 from shipdocs.services.backup import BackupService
 from shipdocs.services.dashboard import DashboardService
+from shipdocs.services.records import (
+    AgencyService, CargoService, ContactService, VesselService, VoyageService,
+)
 from shipdocs.services.settings import SettingsService
 
 log = logging.getLogger(__name__)
@@ -26,6 +29,11 @@ class AppContext:
     settings: SettingsService
     backups: BackupService
     dashboard: DashboardService
+    vessels: VesselService
+    voyages: VoyageService
+    cargo: CargoService
+    agencies: AgencyService
+    contacts: ContactService
     startup_warnings: list[str] = field(default_factory=list)
 
     def close(self) -> None:
@@ -54,7 +62,10 @@ def build_context(paths: AppPaths | None = None, actor: str | None = None) -> Ap
                          details={"applied_versions": applied})
 
     settings = SettingsService(db, paths, audit)
-    ctx = AppContext(paths, db, audit, settings, backups, DashboardService(db))
+    ctx = AppContext(paths, db, audit, settings, backups, DashboardService(db),
+                     vessels=VesselService(db, audit), voyages=VoyageService(db, audit),
+                     cargo=CargoService(db, audit), agencies=AgencyService(db, audit),
+                     contacts=ContactService(db, audit))
 
     integrity = db.integrity_check()
     if integrity != "ok":
