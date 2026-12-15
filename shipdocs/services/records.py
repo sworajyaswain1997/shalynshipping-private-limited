@@ -145,8 +145,12 @@ class RecordService:
             self.audit.record(conn, self.created, entity_type=self.entity, entity_id=new_id, details=details)
         return new_id
 
-    def update(self, record_id: int, data: dict[str, Any], *, accept_warnings: bool = False) -> list[str]:
-        """Apply changes; returns the names of the fields that actually changed."""
+    def update(self, record_id: int, data: dict[str, Any], *, accept_warnings: bool = False,
+               expected_revision: int | None = None) -> list[str]:
+        """Apply changes; returns the names of the fields that actually changed.
+
+        ``expected_revision`` (from ``current_revision`` when a form was opened) makes the save fail
+        instead of overwriting changes saved meanwhile by another window or instance."""
         existing = self.get(record_id)
         self._check_editable(existing)
         clean, errors, warnings = self.validate(data, record_id)
@@ -157,6 +161,9 @@ class RecordService:
         sets = ", ".join(f"{k} = :{k}" for k in changes)
         params = {k: clean[k] for k in changes} | {"id": record_id, "updated_at": utc_now()}
         with self.db.transaction() as conn:
+            if expected_revision is not None and self._max_revision(conn, record_id) != expected_revision:
+                raise RecordError(f"This {self.entity} was changed elsewhere after you opened it. Nothing was "
+                                  "saved. Close the form and open the record again to see the latest values.")
             try:
                 conn.execute(f"UPDATE {self.table} SET {sets}, updated_at = :updated_at WHERE id = :id", params)
             except sqlite3.IntegrityError as exc:
@@ -197,6 +204,13 @@ class RecordService:
             raise ConfirmationRequired(warnings)
 
     # ------------------------------------------------------------------ history
+    def current_revision(self, record_id: int) -> int:
+        return self._max_revision(self.db.conn, record_id)
+
+    def _max_revision(self, conn: sqlite3.Connection, record_id: int) -> int:
+        return conn.execute("SELECT COALESCE(MAX(revision), 0) FROM record_revisions WHERE entity_type = ? AND"
+                            " entity_id = ?", (self.entity, record_id)).fetchone()[0]
+
     def _write_revision(self, conn: sqlite3.Connection, record_id: int) -> None:
         row = conn.execute(f"SELECT * FROM {self.table} WHERE id = ?", (record_id,)).fetchone()
         snapshot = json.dumps(dict(row), ensure_ascii=False, sort_keys=True)
@@ -270,6 +284,10 @@ class VesselService(RecordService):
                      " VALUES (?, ?, ?, ?, ?)",
                      (record_id, nxt, json.dumps(dict(row), ensure_ascii=False, sort_keys=True),
                       self.audit.actor, utc_now()))
+
+    def _max_revision(self, conn, record_id):
+        return conn.execute("SELECT COALESCE(MAX(revision), 0) FROM vessel_revisions WHERE vessel_id = ?",
+                            (record_id,)).fetchone()[0]
 
     def _revision_rows(self, record_id):
         return self.db.query("SELECT revision, snapshot_json, changed_by, changed_at FROM vessel_revisions"

@@ -339,9 +339,11 @@ class EntityPanel(QWidget):
         if rid is None:
             return
         row = self.service.get(rid)
+        revision = self.service.current_revision(rid)
         values = {k: row[k] for k in self.service.field_names}
         dlg = self._dialog(f"Edit {self.cfg.noun}: {self.cfg.describe(row)}", values,
-                           on_save=lambda v, ok: self.service.update(rid, v, accept_warnings=ok))
+                           on_save=lambda v, ok: self.service.update(rid, v, accept_warnings=ok,
+                                                                     expected_revision=revision))
         if dlg.exec():
             self.reload()
 

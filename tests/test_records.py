@@ -232,3 +232,18 @@ def test_upgrade_from_milestone_1_preserves_records(paths):
     assert tuple(db.query_one("SELECT name, imo_number, grt FROM vessels")) == ("MV OLD", "9999993", "1234.50")
     assert tuple(db.query_one("SELECT name, address, gst_number FROM agencies")) == ("Old Agency", "Line 1", None)
     db.close()
+
+
+def test_stale_form_cannot_overwrite_newer_save(ctx):
+    vid = ctx.vessels.create(VESSEL)
+    opened = ctx.vessels.current_revision(vid)
+    ctx.vessels.update(vid, {"flag": "Elsewhere"}, expected_revision=opened)  # other window saves first
+    with pytest.raises(RecordError, match="changed elsewhere"):
+        ctx.vessels.update(vid, {**VESSEL, "nrt": "100"}, expected_revision=opened)
+    row = ctx.vessels.get(vid)
+    assert row["flag"] == "Elsewhere" and row["nrt"] is None
+    vo = ctx.voyages.create({"vessel_id": vid, "rotation_number": "R-1"})
+    rev = ctx.voyages.current_revision(vo)
+    ctx.voyages.update(vo, {"next_port": "A"}, expected_revision=rev)
+    with pytest.raises(RecordError, match="changed elsewhere"):
+        ctx.voyages.update(vo, {"next_port": "B"}, expected_revision=rev)
