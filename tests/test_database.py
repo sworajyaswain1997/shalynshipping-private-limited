@@ -185,10 +185,11 @@ def test_newer_database_refuses_to_start(paths):
 
 def test_failed_migration_rolls_back(paths):
     paths.ensure()
-    bad = MIGRATIONS + (Migration(2, "broken", "CREATE TABLE ok_table (id INTEGER); SELECT * FROM nope;"),)
+    nxt = len(MIGRATIONS) + 1
+    bad = MIGRATIONS + (Migration(nxt, "broken", "CREATE TABLE ok_table (id INTEGER); SELECT * FROM nope;"),)
     db = Database(paths.database, migrations=bad)
     with pytest.raises(MigrationError, match="broken"):
         db.migrate()
-    assert db.schema_version() == 1
+    assert db.schema_version() == nxt - 1
     assert db.query_one("SELECT 1 FROM sqlite_master WHERE name='ok_table'") is None
     db.close()

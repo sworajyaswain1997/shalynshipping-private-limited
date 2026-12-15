@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget,
 )
@@ -14,6 +15,8 @@ from shipdocs.ui.widgets import (
 
 
 class DashboardPage(QWidget):
+    vessel_activated = Signal(int)
+
     def __init__(self, ctx: AppContext, parent: QWidget | None = None):
         super().__init__(parent)
         self.ctx = ctx
@@ -76,6 +79,8 @@ class DashboardPage(QWidget):
         self.search_box.textChanged.connect(self._run_search)
         vl.addWidget(self.search_box)
         self.vessel_table = read_only_table(["Vessel", "IMO", "Call sign", "Flag", "Type"])
+        self.vessel_table.doubleClicked.connect(self._open_vessel)
+        self.vessel_table.setToolTip("Double-click a vessel to open it in Vessel Management")
         vl.addWidget(self.vessel_table, 1)
         self.search_hint = QLabel()
         self.search_hint.setObjectName("CardHint")
@@ -160,9 +165,16 @@ class DashboardPage(QWidget):
         fill_table(self.vessel_table, [
             [r["name"], r["imo_number"], r["call_sign"], r["flag"], r["vessel_type"]] for r in rows
         ])
+        for i, r in enumerate(rows):
+            self.vessel_table.item(i, 0).setData(Qt.ItemDataRole.UserRole, r["id"])
         if rows:
             self.search_hint.setText(f"{len(rows)} vessel(s)")
         elif text.strip():
             self.search_hint.setText("No matching vessels.")
         else:
-            self.search_hint.setText("No vessels yet. Vessel Management arrives in Milestone 2.")
+            self.search_hint.setText("No vessels yet. Add vessels in Vessel Management.")
+
+    def _open_vessel(self, index) -> None:
+        item = self.vessel_table.item(index.row(), 0)
+        if item is not None:
+            self.vessel_activated.emit(item.data(Qt.ItemDataRole.UserRole))

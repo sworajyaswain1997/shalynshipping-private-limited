@@ -8,7 +8,7 @@ Add new migrations as new modules with the next version number.
 from dataclasses import dataclass
 from hashlib import sha256
 
-from shipdocs.db.migrations import m0001_initial
+from shipdocs.db.migrations import m0001_initial, m0002_records
 
 
 @dataclass(frozen=True)
@@ -24,4 +24,5 @@ class Migration:
 
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "initial_schema", m0001_initial.SQL),
+    Migration(2, "records", m0002_records.SQL),
 )

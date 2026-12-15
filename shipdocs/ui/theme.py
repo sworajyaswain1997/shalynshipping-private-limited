@@ -56,6 +56,18 @@ QPushButton#PrimaryButton:hover {{ background: {NAVY_LIGHT}; }}
 QLineEdit {{ background: {WHITE}; border: 1px solid {BORDER}; border-radius: 6px; padding: 6px 8px; }}
 QLineEdit:focus {{ border-color: {NAVY_ACCENT}; }}
 
+QLineEdit[invalid="true"], QPlainTextEdit[invalid="true"], QComboBox[invalid="true"] {{
+    border: 1px solid #B42318; background: #FDE7E5; }}
+QPlainTextEdit, QComboBox {{ background: {WHITE}; border: 1px solid {BORDER}; border-radius: 6px; padding: 4px 6px; }}
+QLineEdit[readOnly="true"] {{ background: #F7F9FC; }}
+QGroupBox {{ font-weight: 600; color: {NAVY}; border: 1px solid {BORDER}; border-radius: 6px;
+             margin-top: 12px; padding: 12px 8px 6px 8px; background: {WHITE}; }}
+QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; }}
+QTabWidget::pane {{ border: 1px solid {BORDER}; border-radius: 6px; background: {WHITE}; padding: 10px; }}
+QTabBar::tab {{ background: #E8EDF4; color: {NAVY}; padding: 8px 18px; border-top-left-radius: 6px;
+                border-top-right-radius: 6px; margin-right: 2px; }}
+QTabBar::tab:selected {{ background: {WHITE}; font-weight: 600; }}
+
 QTableWidget {{ background: {WHITE}; border: 1px solid {BORDER}; border-radius: 6px;
                 gridline-color: #EEF1F6; selection-background-color: #DCE7F5; selection-color: {TEXT}; }}
 QHeaderView::section {{ background: #EEF2F8; color: {NAVY}; font-weight: 600; border: none;
