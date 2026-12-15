@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -36,9 +37,7 @@ class BackupService:
     def create(self, reason: str = "manual", *, record_audit: bool = True) -> BackupInfo:
         reason = re.sub(r"[^a-z0-9-]+", "-", reason.lower()).strip("-") or "manual"
         self.backup_dir.mkdir(parents=True, exist_ok=True)
-        target = self._unique_path(f"shipdocs_{utc_compact()}_{reason}")
-        # Write under a name list_backups() ignores; only a verified copy gets a backup name.
-        partial = target.with_name(target.name + ".partial")
+        target, partial = self._reserve(f"shipdocs_{utc_compact()}_{reason}")
         try:
             dst = sqlite3.connect(partial)
             try:
@@ -53,7 +52,11 @@ class BackupService:
             bad = target.with_name(target.name + ".corrupt")
             partial.rename(bad)
             raise BackupError(f"Backup failed integrity check ({result}); kept as {bad.name}")
-        partial.rename(target)
+        try:
+            os.link(partial, target)  # unlike rename, never replaces an existing backup
+        except FileExistsError:
+            raise BackupError(f"Backup name {target.name} was taken concurrently; kept as {partial.name}")
+        partial.unlink()
         info = BackupInfo(target, target.stat().st_size)
         log.info("Database backup created: %s", target)
         if record_audit:
@@ -83,10 +86,22 @@ class BackupService:
             removed.append(info.path)
         return removed
 
-    def _unique_path(self, stem: str) -> Path:
-        candidate = self.backup_dir / f"{stem}.sqlite3"
-        n = 1
-        while candidate.exists():
-            candidate = self.backup_dir / f"{stem}_{n}.sqlite3"
+    def _reserve(self, stem: str) -> tuple[Path, Path]:
+        """Pick an unused backup name and atomically create its staging file.
+
+        The copy is written to ``<name>.partial``, which list_backups() ignores, so only a
+        verified copy ever carries a backup name. Exclusive creation of the staging file
+        keeps concurrent instances from sharing it.
+        """
+        n = 0
+        while True:
+            target = self.backup_dir / (f"{stem}.sqlite3" if n == 0 else f"{stem}_{n}.sqlite3")
+            partial = target.with_name(target.name + ".partial")
             n += 1
-        return candidate
+            if target.exists():
+                continue
+            try:
+                partial.open("x").close()
+            except FileExistsError:
+                continue
+            return target, partial

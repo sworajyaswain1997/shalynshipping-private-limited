@@ -89,3 +89,30 @@ def test_failed_backup_leaves_no_backup_file(ctx, monkeypatch):
     monkeypatch.setattr(ctx.backups.db, "conn", real)
     assert ctx.backups.list_backups() == []
     assert list(ctx.paths.backups.iterdir()) == []
+
+
+def test_concurrent_backup_staging_name_is_not_shared(ctx, monkeypatch):
+    import shipdocs.services.backup as backup_mod
+    monkeypatch.setattr(backup_mod, "utc_compact", lambda: "20260101T000000Z")
+    stem = "shipdocs_20260101T000000Z_startup"
+    # Another instance is mid-backup with the same timestamp and has reserved the first name.
+    (ctx.paths.backups / f"{stem}.sqlite3.partial").write_bytes(b"")
+    info = ctx.backups.create("startup", record_audit=False)
+    assert info.path.name == f"{stem}_1.sqlite3"
+    assert (ctx.paths.backups / f"{stem}.sqlite3.partial").read_bytes() == b""
+    assert not (ctx.paths.backups / f"{stem}_1.sqlite3.partial").exists()
+
+
+def test_publish_never_replaces_existing_backup(ctx, monkeypatch):
+    import shipdocs.services.backup as backup_mod
+    real_reserve = backup_mod.BackupService._reserve
+
+    def reserve_then_race(self, stem):
+        target, partial = real_reserve(self, stem)
+        target.write_bytes(b"other instance")
+        return target, partial
+
+    monkeypatch.setattr(backup_mod.BackupService, "_reserve", reserve_then_race)
+    with pytest.raises(backup_mod.BackupError):
+        ctx.backups.create("manual", record_audit=False)
+    assert [b.path.read_bytes() for b in ctx.backups.list_backups()] == [b"other instance"]
